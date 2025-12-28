@@ -40,6 +40,8 @@ class ScreenCapture(Element, component='screen_capture.js'):
         setup_prompt_text: str = 'Screen Capture Required',
         setup_button_text: str = 'Setup Screen Capture',
         on_click: Callable[[int, int, int, int], Any] | None = None,
+        on_right_click: Callable[[int, int, int, int], Any] | None = None,
+        on_scroll: Callable[[int, int, int, int, float, float], Any] | None = None,
         on_capture_started: Callable[[], Any] | None = None,
         on_capture_stopped: Callable[[], Any] | None = None,
         on_capture_error: Callable[[str], Any] | None = None,
@@ -51,6 +53,8 @@ class ScreenCapture(Element, component='screen_capture.js'):
             setup_prompt_text: Text shown when capture is not set up
             setup_button_text: Text for the setup capture button
             on_click: Callback when image is clicked (image_x, image_y, width, height)
+            on_right_click: Callback when image is right-clicked (image_x, image_y, width, height)
+            on_scroll: Callback when scrolling on image (image_x, image_y, width, height, delta_x, delta_y)
             on_capture_started: Callback when capture stream starts
             on_capture_stopped: Callback when capture stream stops
             on_capture_error: Callback when capture fails (error message)
@@ -63,6 +67,8 @@ class ScreenCapture(Element, component='screen_capture.js'):
 
         # Store callbacks
         self._on_click = on_click
+        self._on_right_click = on_right_click
+        self._on_scroll = on_scroll
         self._on_capture_started = on_capture_started
         self._on_capture_stopped = on_capture_stopped
         self._on_capture_error = on_capture_error
@@ -70,6 +76,8 @@ class ScreenCapture(Element, component='screen_capture.js'):
 
         # Register event handlers
         self.on('image-click', self._handle_click)
+        self.on('image-right-click', self._handle_right_click)
+        self.on('image-scroll', self._handle_scroll)
         self.on('capture-started', self._handle_capture_started)
         self.on('capture-stopped', self._handle_capture_stopped)
         self.on('capture-error', self._handle_capture_error)
@@ -84,6 +92,30 @@ class ScreenCapture(Element, component='screen_capture.js'):
                 args['imageY'],
                 args['imageWidth'],
                 args['imageHeight'],
+            )
+
+    def _handle_right_click(self, e: Any) -> None:
+        """Handle right-click event from JavaScript."""
+        if self._on_right_click:
+            args = e.args
+            self._on_right_click(
+                args['imageX'],
+                args['imageY'],
+                args['imageWidth'],
+                args['imageHeight'],
+            )
+
+    def _handle_scroll(self, e: Any) -> None:
+        """Handle scroll event from JavaScript."""
+        if self._on_scroll:
+            args = e.args
+            self._on_scroll(
+                args['imageX'],
+                args['imageY'],
+                args['imageWidth'],
+                args['imageHeight'],
+                args['deltaX'],
+                args['deltaY'],
             )
 
     def _handle_capture_started(self, _e: Any) -> None:

@@ -545,6 +545,156 @@ class InsightsAPIHandler:
             return {'success': False, 'error': str(e)}
 
     @staticmethod
+    async def right_click_at(client_id: str, x: int, y: int) -> dict:
+        """Simulate a right-click at coordinates in the target app.
+
+        Uses JavaScript to find and right-click the element at the given coordinates.
+        """
+        from nicegui import Client
+
+        registry = InsightsRegistry()
+        session = registry.get_session(client_id)
+
+        if not session:
+            return {'success': False, 'error': 'Session not found'}
+
+        client = Client.instances.get(client_id)
+        if not client:
+            return {'success': False, 'error': 'Client not found'}
+
+        try:
+            js_code = f'''
+            (function() {{
+                const viewX = {x};
+                const viewY = {y};
+
+                const element = document.elementFromPoint(viewX, viewY);
+                if (element) {{
+                    if (element.focus) element.focus();
+
+                    const eventInit = {{
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: viewX,
+                        clientY: viewY,
+                        screenX: viewX,
+                        screenY: viewY,
+                        view: window,
+                        button: 2,
+                        buttons: 2
+                    }};
+
+                    element.dispatchEvent(new MouseEvent('mousedown', eventInit));
+                    element.dispatchEvent(new MouseEvent('mouseup', eventInit));
+                    element.dispatchEvent(new MouseEvent('contextmenu', eventInit));
+
+                    return {{
+                        success: true,
+                        element: element.tagName,
+                        id: element.id || null,
+                        classes: element.className || null,
+                        clickedAt: {{ x: viewX, y: viewY }}
+                    }};
+                }} else {{
+                    return {{
+                        success: false,
+                        error: 'No element at coordinates',
+                        clickedAt: {{ x: viewX, y: viewY }}
+                    }};
+                }}
+            }})()
+            '''
+            result = await client.run_javascript(js_code, timeout=5)
+            return result if result else {'success': False, 'error': 'No response'}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @staticmethod
+    async def scroll_at(client_id: str, x: int, y: int, delta_x: float, delta_y: float) -> dict:
+        """Simulate a scroll at coordinates in the target app.
+
+        Uses JavaScript to scroll at the given coordinates.
+        delta_y > 0 means scrolling down, delta_y < 0 means scrolling up.
+        """
+        from nicegui import Client
+
+        registry = InsightsRegistry()
+        session = registry.get_session(client_id)
+
+        if not session:
+            return {'success': False, 'error': 'Session not found'}
+
+        client = Client.instances.get(client_id)
+        if not client:
+            return {'success': False, 'error': 'Client not found'}
+
+        try:
+            js_code = f'''
+            (function() {{
+                const viewX = {x};
+                const viewY = {y};
+                const deltaX = {delta_x};
+                const deltaY = {delta_y};
+
+                const element = document.elementFromPoint(viewX, viewY);
+                if (element) {{
+                    // Find scrollable parent or use the element itself
+                    let scrollTarget = element;
+                    let parent = element;
+                    while (parent) {{
+                        const style = window.getComputedStyle(parent);
+                        const overflowY = style.overflowY;
+                        const overflowX = style.overflowX;
+                        if (overflowY === 'auto' || overflowY === 'scroll' ||
+                            overflowX === 'auto' || overflowX === 'scroll') {{
+                            scrollTarget = parent;
+                            break;
+                        }}
+                        parent = parent.parentElement;
+                    }}
+
+                    // If no scrollable parent found, scroll the window
+                    if (scrollTarget === element) {{
+                        window.scrollBy(deltaX, deltaY);
+                    }} else {{
+                        scrollTarget.scrollBy(deltaX, deltaY);
+                    }}
+
+                    // Also dispatch wheel event for elements that listen
+                    const wheelEvent = new WheelEvent('wheel', {{
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: viewX,
+                        clientY: viewY,
+                        deltaX: deltaX,
+                        deltaY: deltaY,
+                        deltaMode: 0
+                    }});
+                    element.dispatchEvent(wheelEvent);
+
+                    return {{
+                        success: true,
+                        element: element.tagName,
+                        scrolledBy: {{ x: deltaX, y: deltaY }},
+                        position: {{ x: viewX, y: viewY }}
+                    }};
+                }} else {{
+                    // Fallback: scroll window
+                    window.scrollBy(deltaX, deltaY);
+                    return {{
+                        success: true,
+                        element: 'window',
+                        scrolledBy: {{ x: deltaX, y: deltaY }}
+                    }};
+                }}
+            }})()
+            '''
+            result = await client.run_javascript(js_code, timeout=5)
+            return result if result else {'success': False, 'error': 'No response'}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @staticmethod
     def get_hierarchy(client_id: str) -> HierarchyResponse:
         """Get the element hierarchy for a session.
 

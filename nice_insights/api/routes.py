@@ -139,6 +139,38 @@ async def click_at(client_id: str, x: int, y: int) -> dict:
     return await InsightsAPIHandler.click_at(client_id, x, y)
 
 
+@router.get('/sessions/{client_id}/rightclick')
+async def right_click_at(client_id: str, x: int, y: int) -> dict:
+    """Simulate a right-click at coordinates in the target app.
+
+    Args:
+        client_id: The session to right-click in
+        x: X coordinate (pixels from left)
+        y: Y coordinate (pixels from top)
+    """
+    return await InsightsAPIHandler.right_click_at(client_id, x, y)
+
+
+@router.get('/sessions/{client_id}/scroll')
+async def scroll_at(
+    client_id: str,
+    x: int,
+    y: int,
+    delta_x: float = 0,
+    delta_y: float = 0,
+) -> dict:
+    """Simulate a scroll at coordinates in the target app.
+
+    Args:
+        client_id: The session to scroll in
+        x: X coordinate where scroll occurs
+        y: Y coordinate where scroll occurs
+        delta_x: Horizontal scroll amount (positive = right)
+        delta_y: Vertical scroll amount (positive = down)
+    """
+    return await InsightsAPIHandler.scroll_at(client_id, x, y, delta_x, delta_y)
+
+
 @router.get('/pages', response_model=PagesResponse)
 async def list_pages() -> PagesResponse:
     """List all registered pages and their commands."""

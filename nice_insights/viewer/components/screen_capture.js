@@ -86,6 +86,8 @@ export default {
           ref="image"
           :src="imageData"
           @click="handleClick"
+          @contextmenu.prevent="handleRightClick"
+          @wheel.prevent="handleScroll"
           @load="onImageLoad"
           :style="imageStyle"
           draggable="false"
@@ -271,11 +273,46 @@ export default {
     },
 
     handleClick(event) {
+      this._emitMouseEvent('image-click', event);
+    },
+
+    handleRightClick(event) {
+      this._emitMouseEvent('image-right-click', event);
+    },
+
+    handleScroll(event) {
       if (!this.$refs.image || !this.imageWidth || !this.imageHeight) return;
 
       const rect = this.$refs.image.getBoundingClientRect();
 
-      // Get click position relative to the displayed image
+      // Get scroll position relative to the displayed image
+      const scrollX = event.clientX - rect.left;
+      const scrollY = event.clientY - rect.top;
+
+      // Scale to original image coordinates
+      const scaleX = this.imageWidth / rect.width;
+      const scaleY = this.imageHeight / rect.height;
+
+      const imageX = scrollX * scaleX;
+      const imageY = scrollY * scaleY;
+
+      this.$emit('image-scroll', {
+        imageX: Math.round(imageX),
+        imageY: Math.round(imageY),
+        imageWidth: this.imageWidth,
+        imageHeight: this.imageHeight,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,  // 0=pixels, 1=lines, 2=pages
+      });
+    },
+
+    _emitMouseEvent(eventName, event) {
+      if (!this.$refs.image || !this.imageWidth || !this.imageHeight) return;
+
+      const rect = this.$refs.image.getBoundingClientRect();
+
+      // Get position relative to the displayed image
       const clickX = event.clientX - rect.left;
       const clickY = event.clientY - rect.top;
 
@@ -286,7 +323,7 @@ export default {
       const imageX = clickX * scaleX;
       const imageY = clickY * scaleY;
 
-      this.$emit('image-click', {
+      this.$emit(eventName, {
         imageX: Math.round(imageX),
         imageY: Math.round(imageY),
         imageWidth: this.imageWidth,

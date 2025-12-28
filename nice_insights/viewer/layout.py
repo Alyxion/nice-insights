@@ -199,6 +199,8 @@ class ViewerLayout:
             # Screenshot view using custom ScreenCapture component
             self._screen_capture = ScreenCapture(
                 on_click=self._on_screen_capture_click,
+                on_right_click=self._on_screen_capture_right_click,
+                on_scroll=self._on_screen_capture_scroll,
                 on_capture_started=self._on_capture_started,
                 on_capture_stopped=self._on_capture_stopped,
                 on_frame_captured=self._on_frame_captured,
@@ -247,6 +249,96 @@ class ViewerLayout:
                     await self._refresh_screen_capture()
         except Exception as e:
             ui.notify(f'Click error: {e}', type='negative')
+
+    def _on_screen_capture_right_click(
+        self, image_x: int, image_y: int, image_width: int, image_height: int
+    ) -> None:
+        """Handle right-click on screen capture - forward to target app."""
+        asyncio.create_task(
+            self._forward_right_click(image_x, image_y, image_width, image_height)
+        )
+
+    async def _forward_right_click(
+        self, image_x: int, image_y: int, image_width: int, image_height: int
+    ) -> None:
+        """Forward right-click to target app with coordinate transformation."""
+        if not self.selected_session:
+            return
+
+        if not self.viewport_width:
+            await self._fetch_viewport_dimensions()
+
+        if image_width and self.viewport_width:
+            scale_x = self.viewport_width / image_width
+            scale_y = self.viewport_height / image_height
+            x = int(image_x * scale_x)
+            y = int(image_y * scale_y)
+        else:
+            x = image_x
+            y = image_y
+
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                await client.get(
+                    f'{self.api_base}/_insights/sessions/{self.selected_session}/rightclick',
+                    params={'x': x, 'y': y},
+                )
+                # Refresh after right-click in case a context menu appears
+                await asyncio.sleep(0.3)
+                await self._refresh_screen_capture()
+        except Exception:
+            pass  # Silent fail for right-click
+
+    def _on_screen_capture_scroll(
+        self,
+        image_x: int,
+        image_y: int,
+        image_width: int,
+        image_height: int,
+        delta_x: float,
+        delta_y: float,
+    ) -> None:
+        """Handle scroll on screen capture - forward to target app."""
+        asyncio.create_task(
+            self._forward_scroll(image_x, image_y, image_width, image_height, delta_x, delta_y)
+        )
+
+    async def _forward_scroll(
+        self,
+        image_x: int,
+        image_y: int,
+        image_width: int,
+        image_height: int,
+        delta_x: float,
+        delta_y: float,
+    ) -> None:
+        """Forward scroll to target app with coordinate transformation."""
+        if not self.selected_session:
+            return
+
+        if not self.viewport_width:
+            await self._fetch_viewport_dimensions()
+
+        if image_width and self.viewport_width:
+            scale_x = self.viewport_width / image_width
+            scale_y = self.viewport_height / image_height
+            x = int(image_x * scale_x)
+            y = int(image_y * scale_y)
+        else:
+            x = image_x
+            y = image_y
+
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                await client.get(
+                    f'{self.api_base}/_insights/sessions/{self.selected_session}/scroll',
+                    params={'x': x, 'y': y, 'delta_x': delta_x, 'delta_y': delta_y},
+                )
+                # Refresh after scroll to show new content
+                await asyncio.sleep(0.1)
+                await self._refresh_screen_capture()
+        except Exception:
+            pass  # Silent fail for scroll
 
     def _on_capture_started(self) -> None:
         """Handle screen capture started."""
